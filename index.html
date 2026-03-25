@@ -1,0 +1,56 @@
+function doGet() {
+  return HtmlService.createHtmlOutputFromFile('Index')
+      .setTitle('HBL南山中學報名系統')
+      .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
+}
+
+// 取得初始資料
+function getInitData() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  
+  const repHeaders = ss.getSheetByName('代表人資料').getRange(1, 1, 1, 5).getValues()[0];
+  
+  const idData = ss.getSheetByName('身分別').getDataRange().getValues();
+  idData.shift(); 
+  const identities = idData.map(r => ({
+    name: r[0], limit21: r[2], limit22a: r[3], limit22b: r[4]
+  }));
+
+  const sessionData = ss.getSheetByName('報名場次').getDataRange().getValues();
+  const sessions = {
+    '3/21': sessionData[1][3],
+    '3/22冠亞': sessionData[2][3],
+    '3/22季殿': sessionData[3][3]
+  };
+
+  return { repHeaders, identities, sessions };
+}
+
+// 送出報名資料
+function submitRegistration(data) {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  
+  const repSheet = ss.getSheetByName('代表人資料');
+  repSheet.appendRow([data.rep.name, data.rep.phone, data.rep.email, data.rep.pwd, data.rep.pwd2]);
+
+  const sheetsMap = {
+    '3/21': '3/21報名結果',
+    '3/22冠亞': '3/22冠亞報名結果',
+    '3/22季殿': '3/22季殿報名結果'
+  };
+
+  for (let session in sheetsMap) {
+    if (data.attending[session]) {
+      const targetSheet = ss.getSheetByName(sheetsMap[session]);
+      targetSheet.appendRow(['本人', data.rep.name, session, data.identity]);
+      if (data.friends[session]) {
+        data.friends[session].forEach(friendName => {
+          if (friendName.trim() !== '') {
+            targetSheet.appendRow([friendName, data.rep.name, session, data.identity]);
+          }
+        });
+      }
+    }
+  }
+  return "報名成功！";
+}
